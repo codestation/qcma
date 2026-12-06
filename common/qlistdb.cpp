@@ -320,7 +320,10 @@ bool QListDB::hasFilter(const CMARootObject *object,int ohfi)
 
 bool QListDB::findInternal(const root_list &list, int ohfi, find_data &data)
 {
-    if(hasFilter(static_cast<CMARootObject *>(list.first()), ohfi)) {
+    // A filter ohfi (e.g. Videos > All) resolves to the root object, whose own ohfi differs,
+    // so the ohfi equality check below must only apply to regular objects.
+    bool is_filter = hasFilter(static_cast<CMARootObject *>(list.first()), ohfi);
+    if(is_filter) {
         data.it = list.begin();
     } else {
         CMAObject obj;
@@ -328,7 +331,7 @@ bool QListDB::findInternal(const root_list &list, int ohfi, find_data &data)
         data.it = std::lower_bound(list.begin(), list.end(), &obj, QListDB::lessThanComparator);
     }
     data.end = list.end();
-    return data.it != data.end && (*data.it)->metadata.ohfi == ohfi;
+    return data.it != data.end && (is_filter || (*data.it)->metadata.ohfi == ohfi);
 }
 
 bool QListDB::find(int ohfi, QListDB::find_data &data)
