@@ -1,8 +1,8 @@
 # macOS arm64
 
 The native macOS build targets Apple Silicon and macOS 15 or newer. It uses
-current Homebrew packages and Qt 6, builds VitaMTP before Qcma, produces an
-application bundle and wraps it in a DMG.
+official Homebrew bottles for macOS Sequoia, builds VitaMTP before Qcma,
+produces an application bundle and wraps it in a DMG.
 
 Run on an Apple Silicon host:
 
@@ -11,9 +11,15 @@ Run on an Apple Silicon host:
 ./buildscripts/macos/build.sh
 ```
 
-Homebrew itself must already be installed. `prepare.sh` installs or updates the
-dependencies declared in `Brewfile` and is safe to run again. `build.sh`
-expects VitaMTP in a sibling `vitamtp` checkout and writes the DMG to
+Homebrew itself must already be installed. `prepare.sh` installs the build tools
+declared in `Brewfile`. `build.sh` resolves the runtime dependencies through
+Homebrew's public formula API and checks each bottle against its published
+checksum. It installs the bottles into a private Homebrew prefix on a sparse disk
+image in the output directory. The image mounts at `/Volumes/Q15` to meet
+Homebrew's prefix length limit. The build reuses it on subsequent runs.
+Qt, FFmpeg, libusb and libxml2 from the global Homebrew installation are not used.
+
+`build.sh` expects VitaMTP in a sibling `vitamtp` checkout and writes the DMG to
 `artifacts/macos`. Both can be overridden:
 
 ```sh
@@ -22,9 +28,10 @@ expects VitaMTP in a sibling `vitamtp` checkout and writes the DMG to
   --output-dir /path/to/artifacts \
 ```
 
-`macdeployqt` deploys Qt frameworks and plugins. `dylibbundler` adds the
-Homebrew/VitaMTP dependency closure, after which the script verifies arm64
-architecture, macOS 15.0 compatibility and the absence of build-host paths.
+`macdeployqt` deploys the frameworks, plugins and shared libraries. The build
+then checks that the app resolves its non-system libraries within the bundle,
+verifies arm64 architecture and macOS 15.0 compatibility, and runs the bundled
+executable.
 Homebrew dependencies must also support macOS 15.0. The bundle validation
 rejects binaries built for a newer minimum macOS version.
 

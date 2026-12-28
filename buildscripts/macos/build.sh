@@ -50,15 +50,17 @@ done
 }
 command -v brew >/dev/null 2>&1 || { echo 'Homebrew is missing; run prepare.sh first.' >&2; exit 1; }
 
-for tool in cmake create-dmg dylibbundler ninja pkg-config; do
+for tool in cmake create-dmg ninja pkg-config python3; do
     command -v "$tool" >/dev/null 2>&1 || { echo "missing build tool: $tool; run prepare.sh" >&2; exit 1; }
 done
 
-qt_prefix=$(brew --prefix qt)
+mkdir -p -- "$output"
+"$script_dir/prepare-bottles.sh" "$output"
+deps_prefix=/Volumes/Q15
+qt_prefix=$deps_prefix/opt/qtbase
 macdeployqt_bin=$qt_prefix/bin/macdeployqt
 [[ -x $macdeployqt_bin ]] || { echo "missing Qt tool: $macdeployqt_bin" >&2; exit 1; }
 
-mkdir -p -- "$output"
 work=$output/.work
 vitamtp_build=$work/vitamtp-build
 vitamtp_prefix=$work/vitamtp-prefix
@@ -77,19 +79,27 @@ fi
 version=${version//\//-}
 dmg=$output/Qcma-$version-macos-arm64.dmg
 
-libusb_prefix=$(brew --prefix libusb)
-libxml2_prefix=$(brew --prefix libxml2)
-ffmpeg_prefix=$(brew --prefix ffmpeg)
+libusb_prefix=$deps_prefix/opt/libusb
+libxml2_prefix=$deps_prefix/opt/libxml2
+ffmpeg_prefix=$deps_prefix/opt/ffmpeg
 
 export PATH="$qt_prefix/bin:$PATH"
 export MACOSX_DEPLOYMENT_TARGET=15.0
-export PKG_CONFIG_PATH="$vitamtp_prefix/lib/pkgconfig:$libusb_prefix/lib/pkgconfig:$libxml2_prefix/lib/pkgconfig:$ffmpeg_prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+export PKG_CONFIG_PATH="$vitamtp_prefix/lib/pkgconfig:$libusb_prefix/lib/pkgconfig:$libxml2_prefix/lib/pkgconfig:$ffmpeg_prefix/lib/pkgconfig"
+export PKG_CONFIG_LIBDIR="$deps_prefix/lib/pkgconfig:$deps_prefix/share/pkgconfig"
+dependency_options=(
+    "-DCMAKE_PREFIX_PATH=$vitamtp_prefix;$deps_prefix;$qt_prefix;$deps_prefix/opt/qttools"
+    "-DCMAKE_IGNORE_PREFIX_PATH=$(brew --prefix);/usr/local"
+    "-DLIBXML2_LIBRARY=$libxml2_prefix/lib/libxml2.dylib"
+    "-DLIBXML2_INCLUDE_DIR=$libxml2_prefix/include/libxml2"
+)
 
 echo "Building on macOS $(sw_vers -productVersion) arm64 with Qt 6"
-brew list --versions qt ffmpeg libusb libxml2 dylibbundler create-dmg
+"$deps_prefix/bin/brew" list --versions qtbase qttools ffmpeg libusb libxml2
 
 cmake -S "$vitamtp_source" -B "$vitamtp_build" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$vitamtp_prefix" \
+    "${dependency_options[@]}" \
     -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" -DBUILD_TESTING=ON
 cmake --build "$vitamtp_build"
 ctest --test-dir "$vitamtp_build" --output-on-failure
@@ -97,7 +107,7 @@ cmake --install "$vitamtp_build"
 
 cmake -S "$qcma_source" -B "$qcma_build" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 \
-    -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" -DCMAKE_PREFIX_PATH="$vitamtp_prefix" -DBUILD_TESTING=ON
+    -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" "${dependency_options[@]}" -DBUILD_TESTING=ON
 cmake --build "$qcma_build"
 ctest --test-dir "$qcma_build" --output-on-failure
 
@@ -108,27 +118,26 @@ ditto "$built_app" "$app"
 app_executable=$(find "$app/Contents/MacOS" -maxdepth 1 -type f -perm -111 -print -quit)
 [[ -n $app_executable ]] || { echo 'The application bundle has no executable.' >&2; exit 1; }
 
-# Qt deployment intentionally runs without signing because dylibbundler changes
-# load commands afterwards. A final ad-hoc signature covers the complete app.
-"$macdeployqt_bin" "$app" -always-overwrite -no-codesign -verbose=2
-
-search_args=(
-    -s "$vitamtp_prefix/lib"
-    -s "$libusb_prefix/lib"
-    -s "$libxml2_prefix/lib"
-    -s "$ffmpeg_prefix/lib"
-    -s "$(brew --prefix)/lib"
-)
-dylibbundler -od -b -x "$app_executable" \
-    -d "$app/Contents/libs" \
-    -p '@executable_path/../libs/' \
-    "${search_args[@]}"
+# Rewrite remaining load commands before signing the complete app.
+"$macdeployqt_bin" "$app" -always-overwrite -no-codesign -verbose=2 \
+    "-libpath=$deps_prefix/lib" "-libpath=$deps_prefix/opt/qtsvg/lib" \
+    "-libpath=$vitamtp_prefix/lib"
+if [[ -f $app/Contents/PlugIns/iconengines/libqsvgicon.dylib && ! -d $app/Contents/Frameworks/QtSvg.framework ]]; then
+    ditto "$deps_prefix/opt/qtsvg/lib/QtSvg.framework" "$app/Contents/Frameworks/QtSvg.framework"
+fi
+python3 "$script_dir/relocate-bundle.py" "$app"
 
 codesign --force --deep --sign - --timestamp=none "$app"
 "$script_dir/verify-bundle.sh" "$app"
+"$app_executable" --version
 
 rm -f -- "$dmg"
+finder_options=()
+if [[ -n ${SSH_CONNECTION:-} ]]; then
+    finder_options+=(--skip-jenkins)
+fi
 create-dmg \
+    ${finder_options[@]+"${finder_options[@]}"} \
     --volname "Qcma $version" \
     --volicon "$script_dir/installer.icns" \
     --background "$script_dir/installer-bg.png" \

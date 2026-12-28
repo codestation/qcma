@@ -19,7 +19,11 @@ while IFS= read -r -d '' file_path; do
             echo "non-arm64 Mach-O file: $file_path" >&2
             exit 1
         fi
-        otool -L "$file_path" >> "$report"
+        otool -L "$file_path" | awk '/^[[:space:]]/ { print $1 }' >> "$report"
+        otool -l "$file_path" | awk '
+            $1 == "cmd" { rpath = ($2 == "LC_RPATH") }
+            rpath && $1 == "path" { print $2 }
+        ' >> "$report"
         if command -v vtool >/dev/null 2>&1; then
             if ! vtool -show-build "$file_path" 2>/dev/null | awk '
                 $1 == "minos" {
@@ -34,8 +38,8 @@ while IFS= read -r -d '' file_path; do
     fi
 done < <(find "$app" -type f -print0)
 
-if grep -E '/opt/homebrew|/usr/local/(Cellar|opt)|vitamtp-prefix' "$report"; then
-    echo 'The app bundle contains non-portable Homebrew/build paths.' >&2
+if grep '^/' "$report" | grep -Ev '^(/System/Library/|/usr/lib/)'; then
+    echo 'The app bundle contains absolute paths outside macOS system libraries.' >&2
     exit 1
 fi
 
