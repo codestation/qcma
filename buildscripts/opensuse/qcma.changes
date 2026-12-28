@@ -1,4 +1,10 @@
 -------------------------------------------------------------------
+Mon Dec 28 05:07:50 UTC 2026 - codestation <codestation@megpoid.dev>
+
+- Update to version 0.5.6
+  * Package macOS builds with private Homebrew bottles targeting macOS 15.
+
+-------------------------------------------------------------------
 Mon Sep 07 05:00:00 UTC 2026 - codestation <codestation@megpoid.dev>
 
 - Update to version 0.5.5
