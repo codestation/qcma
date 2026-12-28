@@ -82,7 +82,7 @@ libxml2_prefix=$(brew --prefix libxml2)
 ffmpeg_prefix=$(brew --prefix ffmpeg)
 
 export PATH="$qt_prefix/bin:$PATH"
-export MACOSX_DEPLOYMENT_TARGET=13.0
+export MACOSX_DEPLOYMENT_TARGET=15.0
 export PKG_CONFIG_PATH="$vitamtp_prefix/lib/pkgconfig:$libusb_prefix/lib/pkgconfig:$libxml2_prefix/lib/pkgconfig:$ffmpeg_prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 
 echo "Building on macOS $(sw_vers -productVersion) arm64 with Qt 6"
@@ -90,14 +90,14 @@ brew list --versions qt ffmpeg libusb libxml2 dylibbundler create-dmg
 
 cmake -S "$vitamtp_source" -B "$vitamtp_build" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$vitamtp_prefix" \
-    -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 -DBUILD_TESTING=ON
+    -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" -DBUILD_TESTING=ON
 cmake --build "$vitamtp_build"
 ctest --test-dir "$vitamtp_build" --output-on-failure
 cmake --install "$vitamtp_build"
 
 cmake -S "$qcma_source" -B "$qcma_build" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 \
-    -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 -DCMAKE_PREFIX_PATH="$vitamtp_prefix" -DBUILD_TESTING=ON
+    -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" -DCMAKE_PREFIX_PATH="$vitamtp_prefix" -DBUILD_TESTING=ON
 cmake --build "$qcma_build"
 ctest --test-dir "$qcma_build" --output-on-failure
 

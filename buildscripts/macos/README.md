@@ -1,6 +1,6 @@
 # macOS arm64
 
-The native macOS build targets Apple Silicon and macOS 13 or newer. It uses
+The native macOS build targets Apple Silicon and macOS 15 or newer. It uses
 current Homebrew packages and Qt 6, builds VitaMTP before Qcma, produces an
 application bundle and wraps it in a DMG.
 
@@ -24,7 +24,9 @@ expects VitaMTP in a sibling `vitamtp` checkout and writes the DMG to
 
 `macdeployqt` deploys Qt frameworks and plugins. `dylibbundler` adds the
 Homebrew/VitaMTP dependency closure, after which the script verifies arm64
-architecture, macOS 13 deployment targets and the absence of build-host paths.
+architecture, macOS 15.0 compatibility and the absence of build-host paths.
+Homebrew dependencies must also support macOS 15.0. The bundle validation
+rejects binaries built for a newer minimum macOS version.
 
 The app receives an ad-hoc signature because Apple Silicon requires signed
 Mach-O code, but it is not signed with Developer ID or notarized. Gatekeeper

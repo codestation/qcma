@@ -24,10 +24,10 @@ while IFS= read -r -d '' file_path; do
             if ! vtool -show-build "$file_path" 2>/dev/null | awk '
                 $1 == "minos" {
                     split($2, v, ".")
-                    if ((v[1] + 0) > 13) exit 1
+                    if (v[1] > 15 || (v[1] == 15 && (v[2] > 0 || v[3] > 0))) exit 1
                 }
             '; then
-                echo "deployment target newer than macOS 13: $file_path" >&2
+                echo "deployment target newer than macOS 15.0: $file_path" >&2
                 exit 1
             fi
         fi
