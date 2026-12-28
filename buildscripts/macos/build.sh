@@ -9,6 +9,7 @@ EOF
 }
 
 script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+source "$script_dir/target.sh"
 qcma_source=$(CDPATH='' cd -- "$script_dir/../.." && pwd)
 if [[ -d $qcma_source/../vitamtp ]]; then
     vitamtp_source=$(CDPATH='' cd -- "$qcma_source/../vitamtp" && pwd)
@@ -56,7 +57,7 @@ done
 
 mkdir -p -- "$output"
 "$script_dir/prepare-bottles.sh" "$output"
-deps_prefix=/Volumes/Q15
+deps_prefix=$macos_deps_prefix
 qt_prefix=$deps_prefix/opt/qtbase
 macdeployqt_bin=$qt_prefix/bin/macdeployqt
 [[ -x $macdeployqt_bin ]] || { echo "missing Qt tool: $macdeployqt_bin" >&2; exit 1; }
@@ -84,7 +85,7 @@ libxml2_prefix=$deps_prefix/opt/libxml2
 ffmpeg_prefix=$deps_prefix/opt/ffmpeg
 
 export PATH="$qt_prefix/bin:$PATH"
-export MACOSX_DEPLOYMENT_TARGET=15.0
+export MACOSX_DEPLOYMENT_TARGET=$macos_minimum
 export PKG_CONFIG_PATH="$vitamtp_prefix/lib/pkgconfig:$libusb_prefix/lib/pkgconfig:$libxml2_prefix/lib/pkgconfig:$ffmpeg_prefix/lib/pkgconfig"
 export PKG_CONFIG_LIBDIR="$deps_prefix/lib/pkgconfig:$deps_prefix/share/pkgconfig"
 dependency_options=(

@@ -1,6 +1,8 @@
 #!/bin/bash
 
 set -euo pipefail
+script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+source "$script_dir/target.sh"
 
 if [[ $# -ne 1 || ! -d $1/Contents ]]; then
     echo "usage: $0 Qcma.app" >&2
@@ -25,13 +27,17 @@ while IFS= read -r -d '' file_path; do
             rpath && $1 == "path" { print $2 }
         ' >> "$report"
         if command -v vtool >/dev/null 2>&1; then
-            if ! vtool -show-build "$file_path" 2>/dev/null | awk '
+            if ! vtool -show-build "$file_path" 2>/dev/null | awk -v minimum="$macos_minimum" '
+                BEGIN { split(minimum, target, ".") }
                 $1 == "minos" {
                     split($2, v, ".")
-                    if (v[1] > 15 || (v[1] == 15 && (v[2] > 0 || v[3] > 0))) exit 1
+                    for (i = 1; i <= 3; i++) {
+                        if (v[i] + 0 > target[i] + 0) exit 1
+                        if (v[i] + 0 < target[i] + 0) break
+                    }
                 }
             '; then
-                echo "deployment target newer than macOS 15.0: $file_path" >&2
+                echo "deployment target newer than macOS $macos_minimum: $file_path" >&2
                 exit 1
             fi
         fi

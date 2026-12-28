@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch official Homebrew bottles for the macOS 15 arm64 build."""
+"""Fetch official Homebrew bottles for the configured macOS target."""
 
 import hashlib
 import json
@@ -11,7 +11,6 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 
-TAG = "arm64_sequoia"
 FORMULAE = ("qtbase", "qttools", "ffmpeg", "libusb", "libxml2")
 
 
@@ -24,13 +23,13 @@ def formula(name):
     return read_json(f"https://formulae.brew.sh/api/formula/{name}.json")
 
 
-def fetch(entry, output):
+def fetch(entry, tag, output):
     name = entry["name"]
     stable = entry["bottle"]["stable"]
-    bottle = stable["files"].get(TAG) or stable["files"].get("all")
+    bottle = stable["files"].get(tag) or stable["files"].get("all")
     if bottle is None:
-        raise ValueError(f"No official {TAG} bottle for {name}.")
-    tag = TAG if TAG in stable["files"] else "all"
+        raise ValueError(f"No official {tag} bottle for {name}.")
+    tag = tag if tag in stable["files"] else "all"
     version = entry["versions"]["stable"]
     if entry["revision"]:
         version += f'_{entry["revision"]}'
@@ -63,7 +62,7 @@ def verify(archive, checksum):
         raise ValueError(f"Homebrew checksum mismatch for {archive}.")
 
 
-def main(output):
+def main(tag, output):
     output.mkdir(parents=True, exist_ok=True)
     formulae = {}
     pending = set(FORMULAE)
@@ -83,9 +82,9 @@ def main(output):
 
         for name in FORMULAE:
             add(name)
-        for path in pool.map(lambda entry: fetch(entry, output), ordered.values()):
+        for path in pool.map(lambda entry: fetch(entry, tag, output), ordered.values()):
             print(path)
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]).resolve())
+    main(sys.argv[1], Path(sys.argv[2]).resolve())

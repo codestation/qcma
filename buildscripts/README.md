@@ -8,7 +8,7 @@ Each directory is an entry point for one package family or operating system:
 - `opensuse`: openSUSE Tumbleweed x86_64 RPMs.
 - `appimage`: self-contained x86_64 AppImage build.
 - `windows`: native Windows x64 installer using Visual Studio 2022, vcpkg, Qt 6 for MSVC and NSIS.
-- `macos`: native macOS 15+ Apple Silicon DMG using private Homebrew bottles for Sequoia.
+- `macos`: native Apple Silicon DMG using private Homebrew bottles for the configured macOS target.
 - `obs`: reproducible source preparation for the local OBS checkout.
 - `common`: shared implementation used by distribution wrappers.
 
